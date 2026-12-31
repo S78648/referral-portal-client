@@ -1,18 +1,35 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { Calendar, Gift, MapPin, Plus, Trash2 } from 'lucide-react';
+import { dashboardApi, jobsApi, offersApi } from '../api/endpoints';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import type { LayoutOutletContext } from '../components/layout/AppLayout';
 import { Badge, formatStatus } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
 import { Modal } from '../components/ui/Modal';
 import { DEMO_JOBS, DEMO_MERCHANDISE, DEMO_OFFERS } from '../data/demoData';
-import type { MerchandiseItem, MilestoneStage, ReferralOffer } from '../types';
+import type { JobDetail, MerchandiseItem, MilestoneStage, ReferralOffer } from '../types';
 
 export function JobsOffersPage() {
+  const { user } = useAuth();
+  const { showToast } = useToast();
   const { globalSearch, openReferModal } = useOutletContext<LayoutOutletContext>();
   const [tab, setTab] = useState<'offers' | 'jobs'>('offers');
   const [offers, setOffers] = useState<ReferralOffer[]>(DEMO_OFFERS);
+  const [jobs, setJobs] = useState<JobDetail[]>(DEMO_JOBS);
   const [merchandise, setMerchandise] = useState<MerchandiseItem[]>(DEMO_MERCHANDISE);
+
+  useEffect(() => {
+    if (!user || user.isDemo) return;
+    const id = user.userId || user.id;
+    dashboardApi
+      .getOffers(id, { role: user.role === 'EMPLOYEE' ? 'employee' : 'recruiter', page: 0, size: 50 })
+      .then((res) => res?.content?.length && setOffers(res.content))
+      .catch(() => {});
+    jobsApi.list({ page: 0, size: 50 }).then((res) => res?.content?.length && setJobs(res.content)).catch(() => {});
+    offersApi.listMerchandise().then((res) => res?.length && setMerchandise(res)).catch(() => {});
+  }, [user]);
 
   const [typeFilter, setTypeFilter] = useState('');
   const [programFilter, setProgramFilter] = useState('');
@@ -41,18 +58,39 @@ export function JobsOffersPage() {
     return matchSearch && matchType && matchProgram;
   });
 
-  const filteredJobs = DEMO_JOBS.filter((j) => {
+  const filteredJobs = jobs.filter((j) => {
     const q = globalSearch.toLowerCase();
     return !q || j.position.toLowerCase().includes(q) || j.reqId.toLowerCase().includes(q);
   });
 
-  const handlePublishOffer = (e: React.FormEvent) => {
+  const handlePublishOffer = async (e: React.FormEvent) => {
     e.preventDefault();
-    const job = DEMO_JOBS.find((j) => j.reqId === selectedReq) || DEMO_JOBS[0];
+    const job = jobs.find((j) => j.reqId === selectedReq) || jobs[0];
     const totalAmount =
       subType === 'MILESTONE'
         ? stages.reduce((sum, s) => sum + Number(s.amount || 0), 0)
         : Number(amount || 0);
+    try {
+      if (!user?.isDemo) {
+        await offersApi.create({
+          reqId: job.reqId,
+          type: subType,
+          offerType,
+          amount: totalAmount,
+          recruiterId: user?.userId || 1,
+          startDate,
+          endDate,
+          incentiveType,
+          merchandiseId: incentiveType === 'MERCHANDISE' ? merchandise[0]?.id : undefined,
+          milestones: subType === 'MILESTONE' ? stages : undefined,
+        });
+        showToast('Referral offer published.', 'success');
+      } else {
+        showToast('Offer added (Demo Mode).', 'info');
+      }
+    } catch {
+      showToast('Backend unreachable — added offer locally.', 'info');
+    }
     const next: ReferralOffer = {
       offerId: Date.now(),
       reqId: job.reqId,
@@ -75,10 +113,22 @@ export function JobsOffersPage() {
     setCreateOpen(false);
   };
 
-  const handleAddMerchandise = (e: React.FormEvent) => {
+  const handleAddMerchandise = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMerchName.trim()) return;
-    setMerchandise([...merchandise, { id: Date.now(), name: newMerchName.trim(), category: 'Reward' }]);
+    let savedItem: MerchandiseItem = { id: Date.now(), name: newMerchName.trim(), category: 'Reward' };
+    try {
+      if (!user?.isDemo) {
+        const res = await offersApi.addMerchandise(newMerchName.trim());
+        if (res?.id) savedItem = res;
+        showToast(`Added "${savedItem.name}" to catalog.`, 'success');
+      } else {
+        showToast(`Added "${savedItem.name}" (Demo Mode).`, 'info');
+      }
+    } catch {
+      showToast('Added reward item locally.', 'info');
+    }
+    setMerchandise([...merchandise, savedItem]);
     setNewMerchName('');
   };
 

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { authApi } from '../api/endpoints';
 import type { AuthUser, UserRole } from '../types';
 
@@ -96,7 +96,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const logout = () => persist(null);
+  const logout = useCallback(() => persist(null), []);
+
+  useEffect(() => {
+    const onUnauthorized = () => logout();
+    window.addEventListener('rp:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('rp:unauthorized', onUnauthorized);
+  }, [logout]);
 
   return (
     <AuthContext.Provider value={{ user, loginWithSso, loginDemo, switchRole, logout }}>

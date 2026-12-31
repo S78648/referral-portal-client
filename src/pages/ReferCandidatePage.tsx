@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { Check, CheckCircle2, Copy, Link2, Mail, MessageSquare, Smartphone } from 'lucide-react';
 import { candidatesApi } from '../api/endpoints';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { DEMO_OFFERS } from '../data/demoData';
 
 export function ReferCandidatePage() {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [name, setName] = useState('Mateo Villalobos');
   const [email, setEmail] = useState('mateo.villalobos@email.com');
   const [phoneNumber, setPhoneNumber] = useState('+63 917 555 0194');
@@ -20,22 +22,27 @@ export function ReferCandidatePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const offer = DEMO_OFFERS.find((o) => o.reqId === reqId) || DEMO_OFFERS[0];
     const code = `RP-${Math.floor(10000 + Math.random() * 89999)}`;
+    let nextLink = `https://maya.referralportal.local/apply?ref=${code}&req=${reqId}`;
     try {
       if (!user?.isDemo) {
-        await candidatesApi.refer({
+        const res = await candidatesApi.refer({
           name,
           email,
-          phoneNumber,
-          location,
-          reqId,
+          phone: phoneNumber,
+          referralOfferId: offer.offerId,
           referrerId: user?.userId || 1,
         });
+        if (res?.referralLink) nextLink = res.referralLink;
+        showToast('Referral registered and Maya Bot link generated.', 'success');
+      } else {
+        showToast('Demo referral link generated.', 'info');
       }
     } catch {
-      // keep demo confirmation flow smooth
+      showToast('Backend unreachable — generated preview link.', 'info');
     }
-    setMayaLink(`https://maya.referralportal.local/apply?ref=${code}&req=${reqId}`);
+    setMayaLink(nextLink);
   };
 
   const handleCopy = () => {

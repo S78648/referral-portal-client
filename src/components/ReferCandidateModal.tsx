@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, CheckCircle2, Copy, Link2, Mail, MessageSquare, Smartphone } from 'lucide-react';
 import { candidatesApi } from '../api/endpoints';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { DEMO_OFFERS } from '../data/demoData';
 import { Modal } from './ui/Modal';
 
@@ -15,6 +16,7 @@ export function ReferCandidateModal({
   initialReqId?: string;
 }) {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -35,22 +37,28 @@ export function ReferCandidateModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
-    const refCode = `RP-${Math.floor(10000 + Math.random() * 89999)}`;
+    const offer = DEMO_OFFERS.find((o) => o.reqId === reqId) || DEMO_OFFERS[0];
+    const fallbackCode = `RP-${Math.floor(10000 + Math.random() * 89999)}`;
+    let link = `https://maya.referralportal.local/apply?ref=${fallbackCode}&req=${reqId}`;
     try {
       if (!user?.isDemo) {
-        await candidatesApi.refer({
+        const res = await candidatesApi.refer({
           name,
           email,
-          phoneNumber,
-          location,
-          reqId,
+          phone: phoneNumber,
+          referralOfferId: offer.offerId,
           referrerId: user?.userId || 1,
         });
+        if (res?.referralLink) link = res.referralLink;
+        showToast('Referral registered and Maya Bot link generated.', 'success');
+      } else {
+        showToast('Demo referral link generated.', 'info');
       }
+      setGeneratedLink(link);
     } catch {
-      // Fallback gracefully in offline/demo mode so UI flow remains testable
+      setGeneratedLink(link);
+      showToast('Backend unreachable — generated preview link in Demo Mode.', 'info');
     } finally {
-      setGeneratedLink(`https://maya.referralportal.local/apply?ref=${refCode}&req=${reqId}`);
       setSubmitting(false);
     }
   };

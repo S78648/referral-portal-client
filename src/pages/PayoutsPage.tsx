@@ -1,16 +1,37 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, CheckCircle2, Clock, DollarSign, FileText, Wallet } from 'lucide-react';
+import { payoutsApi, usersApi } from '../api/endpoints';
 import { useAuth } from '../context/AuthContext';
 import { Badge, formatStatus, statusTone } from '../components/ui/Badge';
 import { Card, KpiCard } from '../components/ui/Card';
 import { DEMO_BALANCE, DEMO_CANDIDATES, DEMO_EMPLOYEE_PAYOUTS } from '../data/demoData';
+import type { BalanceSummary, CandidateRecord, EmployeePayoutRow } from '../types';
 
 export function PayoutsPage() {
   const { user } = useAuth();
+  const [balance, setBalance] = useState<BalanceSummary>(DEMO_BALANCE);
+  const [candidates, setCandidates] = useState<CandidateRecord[]>(DEMO_CANDIDATES);
+  const [employeePayouts, setEmployeePayouts] = useState<EmployeePayoutRow[]>(DEMO_EMPLOYEE_PAYOUTS);
   const [expandedId, setExpandedId] = useState<number | null>(1);
   const [payoutFilter, setPayoutFilter] = useState('');
 
-  const filteredCandidates = DEMO_CANDIDATES.filter((c) => {
+  useEffect(() => {
+    if (!user || user.isDemo) return;
+    const empId = user.userId || user.id;
+    payoutsApi.balance(empId).then(setBalance).catch(() => {});
+    payoutsApi
+      .candidates(empId, { PayoutStatus: payoutFilter || undefined })
+      .then((res) => res?.content?.length && setCandidates(res.content))
+      .catch(() => {});
+    if (user.role === 'RECRUITER' || user.role === 'ADMIN') {
+      usersApi
+        .employeePayout({ payoutStatus: payoutFilter || undefined })
+        .then((res) => res?.content?.length && setEmployeePayouts(res.content))
+        .catch(() => {});
+    }
+  }, [user, payoutFilter]);
+
+  const filteredCandidates = candidates.filter((c) => {
     return !payoutFilter || (c.creditStatus || '').toUpperCase() === payoutFilter;
   });
 
@@ -39,10 +60,10 @@ export function PayoutsPage() {
 
       {/* Balance banner */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard label="Current Balance" value={`$${DEMO_BALANCE.currentBalance.toLocaleString()}.00`} icon={<Wallet className="w-5 h-5" />} tone="emerald" subtext="Credited to date" />
-        <KpiCard label="Pending Balance" value={`$${DEMO_BALANCE.pendingBalance.toLocaleString()}.00`} icon={<Clock className="w-5 h-5" />} tone="amber" subtext="Awaiting milestone" />
-        <KpiCard label="Total Balance" value={`$${DEMO_BALANCE.totalBalance.toLocaleString()}.00`} icon={<DollarSign className="w-5 h-5" />} tone="blue" subtext="Lifetime earnings" />
-        <KpiCard label="Last Paid Amount" value={`$${DEMO_BALANCE.lastPaidAmount.toLocaleString()}.00`} icon={<CheckCircle2 className="w-5 h-5" />} tone="teal" subtext="Dec 15, 2026" />
+        <KpiCard label="Current Balance" value={`$${balance.currentBalance.toLocaleString()}.00`} icon={<Wallet className="w-5 h-5" />} tone="emerald" subtext="Credited to date" />
+        <KpiCard label="Pending Balance" value={`$${balance.pendingBalance.toLocaleString()}.00`} icon={<Clock className="w-5 h-5" />} tone="amber" subtext="Awaiting milestone" />
+        <KpiCard label="Total Balance" value={`$${balance.totalBalance.toLocaleString()}.00`} icon={<DollarSign className="w-5 h-5" />} tone="blue" subtext="Lifetime earnings" />
+        <KpiCard label="Last Paid Amount" value={`$${balance.lastPaidAmount.toLocaleString()}.00`} icon={<CheckCircle2 className="w-5 h-5" />} tone="teal" subtext="Latest disbursement" />
       </div>
 
       {/* Payout Breakdown with expandable Milestone rows */}
@@ -158,7 +179,7 @@ export function PayoutsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border">
-                {DEMO_EMPLOYEE_PAYOUTS.map((row) => (
+                {employeePayouts.map((row) => (
                   <tr key={row.employeeId} className="hover:bg-canvas">
                     <td className="px-5 py-3.5">
                       <p className="font-semibold text-ink">{row.name}</p>
