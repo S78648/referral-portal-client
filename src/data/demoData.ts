@@ -346,10 +346,10 @@ export const DEMO_PAYOUT_SUMMARY: PayoutSummaryCard[] = [
 ];
 
 export const DEMO_BALANCE: BalanceSummary = {
-  currentBalance: 3150,
+  creditBalance: 3150,
   pendingBalance: 1450,
-  totalBalance: 4600,
-  lastPaidAmount: 500,
+  totalRevenueBalance: 4600,
+  lastTransaction: 500,
 };
 
 export const DEMO_EMPLOYEE_PAYOUTS: EmployeePayoutRow[] = [

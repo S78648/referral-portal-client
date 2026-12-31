@@ -156,10 +156,10 @@ export interface PayoutSummaryCard {
 }
 
 export interface BalanceSummary {
-  currentBalance: number;
+  creditBalance: number;
   pendingBalance: number;
-  totalBalance: number;
-  lastPaidAmount: number;
+  totalRevenueBalance: number;
+  lastTransaction: number;
 }
 
 export interface EmployeePayoutRow {

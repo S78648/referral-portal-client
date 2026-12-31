@@ -130,9 +130,9 @@ export function EmployeeDashboard() {
           delta={counts.total > 0 ? `${Math.round((counts.completed * 100) / counts.total)}%` : undefined}
         />
         <KpiCard label="Rejected" value={counts.rejected} icon={<XCircle className="w-5 h-5" />} tone="rose" />
-        <KpiCard label="Current Balance" value={`$${balance.currentBalance.toLocaleString()}`} icon={<CheckCircle2 className="w-5 h-5" />} tone="emerald" />
-        <KpiCard label="Pending Balance" value={`$${balance.pendingBalance.toLocaleString()}`} icon={<Clock className="w-5 h-5" />} tone="amber" />
-        <KpiCard label="Total Earned" value={`$${balance.totalBalance.toLocaleString()}`} icon={<DollarSign className="w-5 h-5" />} tone="teal" />
+        <KpiCard label="Current Balance" value={`$${Number(balance.creditBalance ?? 0).toLocaleString()}`} icon={<CheckCircle2 className="w-5 h-5" />} tone="emerald" />
+        <KpiCard label="Pending Balance" value={`$${Number(balance.pendingBalance ?? 0).toLocaleString()}`} icon={<Clock className="w-5 h-5" />} tone="amber" />
+        <KpiCard label="Total Earned" value={`$${Number(balance.totalRevenueBalance ?? 0).toLocaleString()}`} icon={<DollarSign className="w-5 h-5" />} tone="teal" />
       </div>
 
       {/* Charts */}
