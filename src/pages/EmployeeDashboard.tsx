@@ -24,7 +24,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import { dashboardApi, payoutsApi } from '../api/endpoints';
+import { dashboardApi, payoutsApi, trackApi } from '../api/endpoints';
 import { useAuth } from '../context/AuthContext';
 import type { LayoutOutletContext } from '../components/layout/AppLayout';
 import { Badge, formatStatus, statusTone } from '../components/ui/Badge';
@@ -46,11 +46,25 @@ export function EmployeeDashboard() {
   const [payoutStats, setPayoutStats] = useState<PayoutStatPoint[]>(DEMO_PAYOUT_STATS);
   const [offers, setOffers] = useState<ReferralOffer[]>(DEMO_OFFERS);
   const [latest, setLatest] = useState<CandidateRecord[]>(DEMO_CANDIDATES);
+  const [counts, setCounts] = useState({ total: 24, pending: 8, completed: 14, rejected: 2 });
 
   useEffect(() => {
     if (!user || user.isDemo) return;
     const empId = user.userId || user.id;
     payoutsApi.balance(empId).then(setBalance).catch(() => {});
+    trackApi
+      .count(empId)
+      .then((map) => {
+        if (!map) return;
+        const total = map.total ?? map.TOTAL ?? Object.values(map).reduce((a, b) => a + b, 0);
+        setCounts({
+          total,
+          pending: map.PENDING ?? map.pending ?? 0,
+          completed: map.COMPLETED ?? map.completed ?? 0,
+          rejected: map.REJECTED ?? map.rejected ?? 0,
+        });
+      })
+      .catch(() => {});
     dashboardApi.getReferralStats(empId).then((d) => d?.length && setReferralStats(d)).catch(() => {});
     dashboardApi.getPayoutStats(empId).then((d) => d?.length && setPayoutStats(d)).catch(() => {});
     dashboardApi
@@ -106,13 +120,19 @@ export function EmployeeDashboard() {
 
       {/* KPI Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4">
-        <KpiCard label="Total Referrals" value={24} icon={<Users className="w-5 h-5" />} tone="blue" delta="+18%" />
-        <KpiCard label="Pending" value={8} icon={<Clock className="w-5 h-5" />} tone="amber" />
-        <KpiCard label="Hired / Completed" value={14} icon={<UserCheck className="w-5 h-5" />} tone="emerald" delta="58%" />
-        <KpiCard label="Rejected" value={2} icon={<XCircle className="w-5 h-5" />} tone="rose" />
-        <KpiCard label="Current Balance" value={`$${balance.currentBalance.toLocaleString()}`} icon={<CheckCircle2 className="w-5 h-5" />} tone="emerald" />
-        <KpiCard label="Pending Balance" value={`$${balance.pendingBalance.toLocaleString()}`} icon={<Clock className="w-5 h-5" />} tone="amber" />
-        <KpiCard label="Total Earned" value={`$${balance.totalBalance.toLocaleString()}`} icon={<DollarSign className="w-5 h-5" />} tone="teal" />
+        <KpiCard label="Total Referrals" value={counts.total} icon={<Users className="w-5 h-5" />} tone="blue" />
+        <KpiCard label="Pending" value={counts.pending} icon={<Clock className="w-5 h-5" />} tone="amber" />
+        <KpiCard
+          label="Hired / Completed"
+          value={counts.completed}
+          icon={<UserCheck className="w-5 h-5" />}
+          tone="emerald"
+          delta={counts.total > 0 ? `${Math.round((counts.completed * 100) / counts.total)}%` : undefined}
+        />
+        <KpiCard label="Rejected" value={counts.rejected} icon={<XCircle className="w-5 h-5" />} tone="rose" />
+        <KpiCard label="Current Balance" value={`$${Number(balance.creditBalance ?? 0).toLocaleString()}`} icon={<CheckCircle2 className="w-5 h-5" />} tone="emerald" />
+        <KpiCard label="Pending Balance" value={`$${Number(balance.pendingBalance ?? 0).toLocaleString()}`} icon={<Clock className="w-5 h-5" />} tone="amber" />
+        <KpiCard label="Total Earned" value={`$${Number(balance.totalRevenueBalance ?? 0).toLocaleString()}`} icon={<DollarSign className="w-5 h-5" />} tone="teal" />
       </div>
 
       {/* Charts */}

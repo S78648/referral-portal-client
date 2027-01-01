@@ -4,6 +4,7 @@ import type {
   AuditLogRow,
   BalanceSummary,
   CandidateRecord,
+  EmployeePayoutRow,
   EmployeeRankingRow,
   FunnelStage,
   JobDetail,
@@ -17,6 +18,19 @@ import type {
   ReferralStatPoint,
   UserDirectoryRow,
 } from '../types';
+
+export interface ReferCandidateResponse {
+  candidateId: number;
+  reqId: string;
+  trackingCode: string;
+  referralLink: string;
+  message: string;
+}
+
+export interface AuditSummaryResponse {
+  totalLogs: number;
+  topActions?: Array<{ action: string; count: number }>;
+}
 
 export const authApi = {
   ssoLogin: (email: string) =>
@@ -64,7 +78,7 @@ export const dashboardApi = {
     ),
 
   getOverviewStats: (reqId?: string, location?: string, startDate?: string, endDate?: string) =>
-    apiRequest<{ date: string; totalApplied: number }[]>(
+    apiRequest<{ date?: string; totalApplied?: number; applied?: number }[]>(
       `/api/dashboard/stats/overview${buildQuery({ reqId, location, startDate, endDate })}`,
     ),
 
@@ -75,7 +89,8 @@ export const dashboardApi = {
 export const jobsApi = {
   list: (params: { page?: number; size?: number; reqId?: string; search?: string; location?: string } = {}) =>
     apiRequest<PagedResponse<JobDetail>>(`/jobs${buildQuery(params)}`),
-  create: (payload: Omit<JobDetail, 'id' | 'createdDate' | 'description'>) =>
+  description: (reqId: string) => apiRequest<string>(`/jobs/description/${encodeURIComponent(reqId)}`),
+  create: (payload: Omit<JobDetail, 'id' | 'createdDate'>) =>
     apiRequest<JobDetail>('/jobs', { method: 'POST', body: JSON.stringify(payload) }),
   locations: () => apiRequest<string[]>('/jobs/filter/locations'),
   positions: () => apiRequest<string[]>('/jobs/filter/positions'),
@@ -96,11 +111,11 @@ export const candidatesApi = {
   refer: (payload: {
     name: string;
     email: string;
-    phoneNumber: string;
-    location: string;
-    reqId: string;
+    phone: string;
+    referralOfferId: number;
     referrerId: number;
-  }) => apiRequest<string>('/candidates/refer', { method: 'POST', body: JSON.stringify(payload) }),
+    location?: string;
+  }) => apiRequest<ReferCandidateResponse>('/candidates/refer', { method: 'POST', body: JSON.stringify(payload) }),
 
   tracker: (params: Record<string, string | number | boolean | undefined> = {}) =>
     apiRequest<PagedResponse<CandidateRecord>>(`/candidates/tracker${buildQuery(params)}`),
@@ -117,10 +132,17 @@ export const candidatesApi = {
   }) => apiRequest<string>(`/candidates/update/status${buildQuery(params)}`, { method: 'POST' }),
 };
 
+export const trackApi = {
+  count: (employeeId: number) => apiRequest<Record<string, number>>(`/track/count/${employeeId}`),
+};
+
 export const payoutsApi = {
   balance: (employeeId: number) => apiRequest<BalanceSummary>(`/payouts/balance/${employeeId}`),
   candidates: (employeeId: number, params: Record<string, string | number | boolean | undefined> = {}) =>
     apiRequest<PagedResponse<CandidateRecord>>(`/payouts/candidates/${employeeId}${buildQuery(params)}`),
+  details: (candidateId: number) => apiRequest<Record<string, unknown>>(`/payouts/details/${candidateId}`),
+  history: (candidateId: number) => apiRequest<Record<string, unknown>[]>(`/payouts/history/${candidateId}`),
+  audit: () => apiRequest<Record<string, unknown>[]>('/payouts/audit'),
 };
 
 export const usersApi = {
@@ -132,10 +154,12 @@ export const usersApi = {
     apiRequest<{ topThree: EmployeeRankingRow[]; rankings: PagedResponse<EmployeeRankingRow> }>(
       `/users/employee/ranking${buildQuery(params)}`,
     ),
+  employeePayout: (params: { payoutStatus?: string; page?: number; pageSize?: number } = {}) =>
+    apiRequest<PagedResponse<EmployeePayoutRow>>(`/users/employee/payout${buildQuery(params)}`),
 };
 
 export const auditApi = {
   list: (params: { userId?: number; action?: string; page?: number; size?: number } = {}) =>
     apiRequest<{ content: AuditLogRow[]; totalElements: number }>(`/audit${buildQuery(params)}`),
-  summary: () => apiRequest<{ totalLogs: number }>('/audit/dashboard/summary'),
+  summary: () => apiRequest<AuditSummaryResponse>('/audit/dashboard/summary'),
 };

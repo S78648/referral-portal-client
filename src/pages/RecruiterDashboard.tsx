@@ -18,6 +18,7 @@ export function RecruiterDashboard() {
   const { user } = useAuth();
   const [funnel, setFunnel] = useState<FunnelStage[]>(DEMO_FUNNEL);
   const [payoutSummary, setPayoutSummary] = useState<PayoutSummaryCard[]>(DEMO_PAYOUT_SUMMARY);
+  const [dailyApps, setDailyApps] = useState(DEMO_DAILY_APPLICATIONS);
   const [locationFilter, setLocationFilter] = useState('');
 
   useEffect(() => {
@@ -29,6 +30,18 @@ export function RecruiterDashboard() {
     dashboardApi
       .getPayoutSummary(locationFilter || undefined)
       .then((res) => res?.length && setPayoutSummary(res))
+      .catch(() => {});
+    dashboardApi
+      .getOverviewStats(undefined, locationFilter || undefined)
+      .then((res) => {
+        if (!res?.length) return;
+        setDailyApps(
+          res.map((p) => ({
+            date: String(p.date || ''),
+            applied: Number(p.totalApplied ?? p.applied ?? 0),
+          })),
+        );
+      })
       .catch(() => {});
   }, [user, locationFilter]);
 
@@ -104,7 +117,7 @@ export function RecruiterDashboard() {
           </div>
           <div className="h-[240px]">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={DEMO_DAILY_APPLICATIONS}>
+              <BarChart data={dailyApps}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
                 <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />

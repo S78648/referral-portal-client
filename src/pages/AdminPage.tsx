@@ -1,19 +1,30 @@
 import React, { useEffect, useState } from 'react';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Eye, ShieldCheck, UserPlus } from 'lucide-react';
 import { auditApi, usersApi } from '../api/endpoints';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { Badge, formatStatus, statusTone } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
 import { Drawer, Modal } from '../components/ui/Modal';
 import { DEMO_AUDIT_LOGS, DEMO_USERS } from '../data/demoData';
 import type { AuditLogRow, UserDirectoryRow, UserRole } from '../types';
 
+const DEMO_TOP_ACTIONS = [
+  { action: 'UPDATE_CANDIDATE_STATUS', count: 14 },
+  { action: 'REFER_CANDIDATE', count: 11 },
+  { action: 'CREATE_REFERRAL_OFFER', count: 6 },
+  { action: 'CREATE_USER', count: 4 },
+];
+
 export function AdminPage() {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [tab, setTab] = useState<'users' | 'audit'>('users');
   const [users, setUsers] = useState<UserDirectoryRow[]>(DEMO_USERS);
   const [logs, setLogs] = useState<AuditLogRow[]>(DEMO_AUDIT_LOGS);
   const [totalLogs, setTotalLogs] = useState<number>(DEMO_AUDIT_LOGS.length);
+  const [topActions, setTopActions] = useState<Array<{ action: string; count: number }>>(DEMO_TOP_ACTIONS);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
@@ -27,7 +38,13 @@ export function AdminPage() {
     if (!user || user.isDemo) return;
     usersApi.list().then((res) => res?.content?.length && setUsers(res.content)).catch(() => {});
     auditApi.list().then((res) => res?.content?.length && setLogs(res.content)).catch(() => {});
-    auditApi.summary().then((res) => typeof res?.totalLogs === 'number' && setTotalLogs(res.totalLogs)).catch(() => {});
+    auditApi
+      .summary()
+      .then((res) => {
+        if (typeof res?.totalLogs === 'number') setTotalLogs(res.totalLogs);
+        if (res?.topActions?.length) setTopActions(res.topActions);
+      })
+      .catch(() => {});
   }, [user]);
 
   const handleProvision = async (e: React.FormEvent) => {
@@ -35,9 +52,12 @@ export function AdminPage() {
     try {
       if (!user?.isDemo) {
         await usersApi.create({ name: newName, email: newEmail, role: newRole, country: newCountry });
+        showToast(`Provisioned ${newEmail}.`, 'success');
+      } else {
+        showToast(`Provisioned ${newEmail} (Demo Mode).`, 'info');
       }
     } catch {
-      // optimistic local update in demo mode
+      showToast('Backend unreachable — added user locally.', 'info');
     }
     setUsers([
       {
@@ -143,7 +163,29 @@ export function AdminPage() {
           </div>
         </Card>
       ) : (
-        <Card padding={false}>
+        <div className="space-y-4">
+          <Card>
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h2 className="font-headline text-[18px] font-semibold text-ink">Top 5 Audited Actions</h2>
+                <p className="text-xs text-ink-muted">Live breakdown from /audit/dashboard/summary</p>
+              </div>
+              <Badge tone="slate">{totalLogs} total events</Badge>
+            </div>
+            <div className="h-[190px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={topActions} layout="vertical" margin={{ left: 20, right: 20 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
+                  <XAxis type="number" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                  <YAxis type="category" dataKey="action" width={190} tick={{ fontSize: 11, fill: '#334155' }} axisLine={false} tickLine={false} />
+                  <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #E2E8F0', fontSize: 12 }} />
+                  <Bar dataKey="count" fill="#2563EB" radius={[0, 4, 4, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+
+          <Card padding={false}>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-surface-low text-ink-muted text-xs">
@@ -183,7 +225,8 @@ export function AdminPage() {
               </tbody>
             </table>
           </div>
-        </Card>
+          </Card>
+        </div>
       )}
 
       {/* Create User Modal */}

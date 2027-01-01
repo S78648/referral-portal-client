@@ -33,6 +33,10 @@ export async function apiRequest<T>(
       signal: controller.signal,
     });
 
+    if (res.status === 401 && token && !token.startsWith('demo-')) {
+      window.dispatchEvent(new Event('rp:unauthorized'));
+    }
+
     if (!res.ok) {
       const text = await res.text().catch(() => '');
       throw new ApiError(text || `Request failed (${res.status})`, res.status);
